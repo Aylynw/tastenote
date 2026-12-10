@@ -1,0 +1,139 @@
+import type { Edge } from "@xyflow/react";
+import type { IconName } from "./icons";
+import type { BoardNode } from "./types";
+
+export type LayerRow = {
+  id: string;
+  kind: "frame" | "media" | "memo" | "ink" | "comment" | "edge" | "inbox";
+  icon: IconName;
+  label: string;
+  depth: number;
+  parentId?: string;
+  count?: number;
+};
+
+/** A row label split so its last 12 characters (the extension and what precedes it) stay visible: [head, tail]. */
+export function splitTail(raw: string): [head: string, tail: string] {
+  // One line: newlines and runs of whitespace (a memo's text) collapse to single spaces.
+  const label = raw.replace(/\s+/g, " ").trim();
+  // Only a file name keeps its end (the extension) whole; text (a memo, a comment, a link title) is cut at its end.
+  if (!/\.[A-Za-z0-9]{1,5}$/.test(label)) return [label, ""];
+  const chars = Array.from(label);
+  return chars.length <= 12 ? ["", label] : [chars.slice(0, -12).join(""), chars.slice(-12).join("")];
+}
+
+const MEDIA_ICON = { Video: "video", Image: "image", PSD: "file", AI: "file", Link: "link" } as const;
+
+/** What an empty memo-like item is called in the tree and to a screen reader. */
+const LOOK_NAME = { memo: "Memo", text: "Text", shape: "Shape", emoji: "Emoji" } as const;
+
+/** A card's name for assistive tech: what it is, then its verdict and whether it still needs a reason. */
+export function nodeAriaLabel(n: BoardNode): string {
+  switch (n.type) {
+    case "media": {
+      const d = n.data;
+      const parts = [d.name, d.kind === "PSD" || d.kind === "AI" ? `${d.kind} file` : d.kind.toLowerCase()];
+      if (d.verdict) parts.push(d.verdict === "like" ? "liked" : "disliked");
+      if (!d.copying) parts.push(d.reason?.trim() ? `why: ${d.reason.trim()}` : "no reason");
+      return parts.join(", ");
+    }
+    case "memo": {
+      const kind = LOOK_NAME[n.data.look ?? "memo"];
+      const text = n.data.text.replace(/\s+/g, " ").trim();
+      return text ? `${kind}: ${text}` : kind;
+    }
+    case "frame":
+      return `Frame: ${n.data.title}`;
+    case "ink":
+      return "Drawing";
+    case "comment":
+      return `Comment by ${n.data.author}: ${n.data.text}`;
+  }
+}
+
+export function nodeRow(n: BoardNode, depth: number): LayerRow {
+  const parentId = n.parentId;
+  switch (n.type) {
+    case "frame":
+      return { id: n.id, kind: "frame", icon: "frame", label: n.data.title, depth, parentId };
+    case "media":
+      return { id: n.id, kind: "media", icon: MEDIA_ICON[n.data.kind], label: n.data.name, depth, parentId };
+    case "memo":
+      return { id: n.id, kind: "memo", icon: n.data.look ?? "memo", label: n.data.text.trim() || LOOK_NAME[n.data.look ?? "memo"], depth, parentId };
+    case "ink":
+      return { id: n.id, kind: "ink", icon: "pen", label: "Drawing", depth, parentId };
+    case "comment":
+      return { id: n.id, kind: "comment", icon: "comment", label: `${n.data.author}: ${n.data.text}`, depth, parentId };
+  }
+}
+
+/** "Memo → Golden Hour, post 1": an arrow named by its two ends (each cut to 24 characters). */
+export function edgeLabel(nodes: BoardNode[], e: Edge): string {
+  const name = (id: string) => {
+    const n = nodes.find((x) => x.id === id);
+    const l = n ? nodeRow(n, 0).label.replace(/\s+/g, " ").trim() : id;
+    return l.length > 24 ? `${l.slice(0, 23)}…` : l;
+  };
+  return `${name(e.source)} → ${name(e.target)}`;
+}
+
+/** Rows under the board row: node order, children right below their parent, edges after their target, inbox last (none when empty). */
+export function buildLayerTree(nodes: BoardNode[], edges: Edge[], inboxCount: number): LayerRow[] {
+  const rows: LayerRow[] = [];
+  const ids = new Set(nodes.map((n) => n.id));
+  const kids = new Map<string | undefined, BoardNode[]>();
+  for (const n of nodes) {
+    const key = n.parentId && ids.has(n.parentId) ? n.parentId : undefined;
+    kids.set(key, [...(kids.get(key) ?? []), n]);
+  }
+  const pushNode = (n: BoardNode, depth: number, trail: Set<string>) => {
+    if (trail.has(n.id)) return;
+    rows.push(nodeRow(n, depth));
+    for (const e of edges.filter((x) => x.target === n.id)) {
+      // Named by its ends, so two arrows in the list can be told apart.
+      rows.push({ id: e.id, kind: "edge", icon: "connector", label: edgeLabel(nodes, e), depth, parentId: n.parentId });
+    }
+    const next = new Set(trail).add(n.id);
+    for (const c of kids.get(n.id) ?? []) pushNode(c, depth + 1, next);
+  };
+  for (const n of kids.get(undefined) ?? []) pushNode(n, 1, new Set());
+  if (inboxCount > 0) rows.push({ id: "inbox", kind: "inbox", icon: "inbox", label: "Inbox", depth: 1, count: inboxCount });
+  return rows;
+}
+
+export function visibleRows(
+  rows: LayerRow[],
+  collapsed: Set<string>,
+  selectedIds: string[],
+  prevSelectedIds: string[],
+): { rows: LayerRow[]; collapsed: Set<string> } {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  // Only rows selected since the last selection expand their ancestors, so a manual collapse sticks.
+  const prev = new Set(prevSelectedIds);
+  const selected = new Set(selectedIds.filter((id) => !prev.has(id)));
+  let next = collapsed;
+  for (const r of rows) {
+    if (!selected.has(r.id)) continue;
+    const seen = new Set<string>([r.id]);
+    for (let p = r.parentId; p && !seen.has(p); p = byId.get(p)?.parentId) {
+      seen.add(p);
+      if (next.has(p)) {
+        if (next === collapsed) next = new Set(collapsed);
+        next.delete(p);
+      }
+    }
+  }
+  const hidden = (r: LayerRow) => {
+    const seen = new Set<string>([r.id]);
+    for (let p = r.parentId; p && !seen.has(p); p = byId.get(p)?.parentId) {
+      seen.add(p);
+      if (next.has(p)) return true;
+    }
+    return false;
+  };
+  return { rows: rows.filter((r) => !hidden(r)), collapsed: next };
+}
+
+export function selectOnly<T extends { id: string; selected?: boolean }>(items: T[], id: string | null): T[] {
+  return items.map((x) => ({ ...x, selected: x.id === id }));
+}

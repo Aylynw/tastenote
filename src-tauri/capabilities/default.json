@@ -1,0 +1,40 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Capability for the main window",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-destroy",
+    "opener:default",
+    "allow-refs-root",
+    "allow-list-dir",
+    "allow-read-text",
+    "allow-write-text",
+    "allow-write-bytes",
+    "allow-rename-path",
+    "allow-rename-board",
+    "allow-trash-board",
+    "allow-read-range",
+    "allow-app-state-read",
+    "allow-app-state-write",
+    "allow-read-pasteboard",
+    "allow-import-file",
+    "allow-import-bytes",
+    "allow-make-preview",
+    "allow-psd-size",
+    "allow-save-pasteboard-image",
+    "allow-inbox-list",
+    "allow-inbox-take",
+    "allow-mcp-info",
+    "allow-write-pasteboard-text"
+  ],
+  "remote": {
+    "urls": [
+      "http://localhost:14523"
+    ]
+  }
+}

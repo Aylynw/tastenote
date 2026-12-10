@@ -1,0 +1,51 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Tastenote
+src-tauri/target
+mcp/node_modules
+mcp/dist
+.superpowers/
+src-tauri/.cargo/
+
+# 레퍼런스 이미지 (공개 저장소에 넣지 않음)
+Styleframs, Reference Pictures/
+
+.playwright-mcp/
+
+# M1 시안: 레퍼런스 정지 화면과 작업용 캡처·검사 결과 (공개 저장소에 넣지 않음)
+design/m1/assets/
+design/m1/shots/
+.hallmark/
+design/surface.png
+design/surface-1280.png
+
+# M2 작업용 스크린샷
+design/m2/shots/
+design/m2/critic/
+
+# 예시 보드 레퍼런스 이미지 (scripts/copy-demo-assets.sh가 채움)
+public/demo/
+design/m3/shots/

@@ -1,0 +1,77 @@
+import type { Node } from "@xyflow/react";
+import type { VideoInfo } from "../video/mp4";
+
+export type Verdict = "like" | "dislike" | null;
+
+export type MediaData = {
+  kind: "Video" | "Image" | "PSD" | "AI" | "Link";
+  /** Display name: the file name (link: md name without ".md"). */
+  name: string;
+  /** Original's file name in the board folder; a link's is its md. */
+  file: string;
+  /** Screen URL, rebuilt from `file` (or `thumb`) on load; never saved. */
+  src: string;
+  /** Preview image file in the board folder (links). */
+  thumb?: string;
+  /** Original not found on load; the card stays. */
+  missing?: boolean;
+  /** md body, kept as read. */
+  note?: string;
+  /** The md text as read on load; lets an untouched card write it back byte for byte. Never in board.json. */
+  mdText?: string;
+  added?: string;
+  tw: number;
+  ar: number;
+  /** Original's size in bytes from the folder listing; never saved. */
+  bytes?: number;
+  /** Placed this session and not sized yet: takes its media's aspect when the picture first loads; never saved. */
+  fit?: true;
+  /** Pixel size of the original (image, video, PSD/AI when known), never of a preview; never saved. */
+  px?: { w: number; h: number };
+  /** URL of the original video file for on-card playback; never saved. */
+  play?: string;
+  /** Frame count and fps read from the original; never saved. */
+  video?: VideoInfo;
+  /** A dropped file is still being copied into the board folder: a placeholder card; the value is its unique, never-reused copy token. Never saved. */
+  copying?: string;
+  frame?: string;
+  playing?: boolean;
+  verdict: Verdict;
+  reason?: string;
+  source?: string;
+};
+/** `look`: a sticky note (none), plain text on the canvas, an outlined shape with text, or one large emoji. */
+export type MemoLook = "text" | "shape" | "emoji";
+/** Sticky color; blue when absent. */
+export type MemoColor = "blue" | "purple" | "yellow";
+export const MEMO_COLORS: MemoColor[] = ["blue", "purple", "yellow"];
+/** Line and type color for text, shapes and pen strokes; white when absent. */
+export type InkColor = "white" | "gray" | "red" | "orange" | "yellow" | "green" | "blue" | "purple";
+export const INK_COLORS: InkColor[] = ["white", "gray", "red", "orange", "yellow", "green", "blue", "purple"];
+/** Line weight of a shape's border or a pen stroke; medium when absent. */
+export type StrokeWidth = "thin" | "medium" | "thick";
+export const STROKE_WIDTHS: StrokeWidth[] = ["thin", "medium", "thick"];
+/** Type size of a text item; medium when absent. */
+export type TextSize = "small" | "medium" | "large";
+export const TEXT_SIZES: TextSize[] = ["small", "medium", "large"];
+/** Style fields as stored: defaults are left out. */
+export type ItemStyle = { ink?: Exclude<InkColor, "white">; width?: Exclude<StrokeWidth, "medium">; size?: Exclude<TextSize, "medium"> };
+export type MemoData = { text: string; author: string; look?: MemoLook; color?: Exclude<MemoColor, "blue">; fresh?: true } & ItemStyle;
+export type FrameData = { title: string };
+/** A pen stroke: points as x,y pairs inside a vw×vh box at the node's position; the node's size scales it. */
+export type InkData = { points: number[]; vw: number; vh: number } & Pick<ItemStyle, "ink" | "width">;
+export type CommentData = { author: string; text: string; fresh?: true };
+
+export type BoardNode =
+  | Node<MediaData, "media">
+  | Node<MemoData, "memo">
+  | Node<FrameData, "frame">
+  | Node<CommentData, "comment">
+  | Node<InkData, "ink">;
+
+export type BoardRef = { id: string; name: string; thumb: string | null };
+/**
+ * Something waiting to go on the canvas. `file`: the board-folder file name ("board"), or the
+ * iCloud inbox id ("icloud"). `name` is what the UI shows; `src` "" when there is no picture.
+ */
+export type InboxItem = { file: string; name: string; src: string; tw: number; ar: number; from: "icloud" | "board"; kind: MediaData["kind"] };
